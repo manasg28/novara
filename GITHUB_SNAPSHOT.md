@@ -1,34 +1,49 @@
-# NOVARA — GitHub Snapshot Provenance
+# GITHUB_SNAPSHOT — what this repository is
 
-This repository is a **byte-exact partial import** of the NOVARA working tree (base commit `ef1aca6`, 165-commit history), executed via the GitHub Contents/Trees API on 2026-12-18. The full project — every source file, all binaries (fonts, icons, covers, screenshots), the complete 555,608-byte decision ledger, and the full git history — is preserved in companion artifacts delivered through the project's verified delivery infrastructure:
+NOVARA's full-fidelity home is the git bundle (`novara-git-history-v5.bundle`) delivered
+out-of-band with SHA-256 verification — it contains the complete commit history
+including every binary asset. This GitHub repository is the **browsable text snapshot**
+of the same tree, imported commit-by-commit under measured transport limits (the
+import pipeline carries file contents inside text-only payloads; binaries and
+oversized text files cannot transit faithfully and ride the bundle byte-exact).
 
-- `novara-working-tree-snapshot.tar.gz` — 716 files, SHA-256 `ef7d84f8a97675d44acddddd1eace25553aa8ee721233555d0188461b60aa1fb` (extracted-and-cmp-verified 716/716 vs the working tree)
-- `novara-git-history-v4.bundle` — complete RAW history: `main` @ `ef1aca6` (165 commits) + `backup-t13-amend-4786dcd`, 642,608,100 B, SHA-256 `406e42eebe3c170353a8e47515658f4bac54c98c4fcf32076e38b4dda1f4f24f` — byte-identical to the earlier D171 v3 identity (deterministic bundle); `git bundle verify` = complete history; served as 14 resumable 45 MB parts.
+## Status
 
-## What is imported here (all files SHA-verified: GitHub blob SHA == local `git hash-object`)
+- Tree mirrored: local `main` @ `8dd4641` (2026-12-18) — 592 tracked files after the
+  artifact-hygiene commit (generated artifacts + reference strays untracked per the
+  D171/D172 exclusion policy).
+- Imported to GitHub: 50 files — project identity (README, package.json, tsconfig,
+  next/tailwind/postcss/eslint configs, components.json, .gitignore), the full Docker
+  deploy stack (Dockerfile, docker-compose.yml, .dockerignore), both empty-valued env
+  templates, prisma/schema.prisma, the three runbooks (DEPLOY/ARCHITECTURE/SECURITY),
+  core boot/security (src/instrumentation.ts, src/middleware.ts, src/lib/env.ts),
+  12 ops scripts, and the player store core (zustand store, identity + ui-chrome
+  slices, hooks, nav seam, waveform/keyboard/progress/stage-dismiss/video-theater,
+  lib primitives: errors/logger/haptics/chrome/utils).
+- Verification: every imported file passed per-file line-count equality plus blob-SHA
+  spot gates (GitHub blob sha == local `git hash-object`).
+- Continuation: a prioritized import queue (510 pending text files, ~4.8 MB) is
+  consumed by an automated continuation job; every batch passes the same
+  line-count + SHA verification before the queue advances.
 
-- **Project identity**: `README.md`, `package.json`, `tsconfig.json`, `next.config.ts`, `tailwind.config.ts`, `postcss.config.mjs`, `components.json`, `.gitignore`, `.dockerignore`
-- **Deployment stack**: `Dockerfile`, `docker-compose.yml`, `.env.example`, `.env.production.example` (both templates verified empty-valued — no secrets)
-- **Data**: `prisma/schema.prisma` (full 549-line schema: identity, catalog, sources, rights, playback, uploads, Wave)
-- **Runbooks**: `DEPLOY.md` (self-hosting runbook), `ARCHITECTURE.md`, `SECURITY.md`
-- **Core boot/security**: `src/instrumentation.ts`, `src/middleware.ts`, `src/lib/env.ts`
-- **Ops scripts**: `scripts/backup-db.sh`, `scripts/db-push-safe.sh`, `scripts/healthcheck.sh`, `scripts/start-prod.sh`, `scripts/stop-prod.sh`, `scripts/rotate-secret.sh`, `scripts/rotate-logs.sh`, `scripts/watchdog.sh`, `scripts/dev-watchdog.sh`, `scripts/disk-report.sh`, `scripts/dev-test.sh`, `scripts/verify-crypto.ts`
+## What rides the bundle only
 
-## What is NOT imported here (and exactly where it lives)
+- All binary runtime assets (covers, apple-splash, wasm, icons, og images)
+- Text files > 130 KB (DECISIONS.md — the ~560 KB decision ledger — bun.lock, benchmark docs)
+- Complete commit history (166 commits on main + the backup-t13-amend branch)
 
-1. **Application source bodies (~460 text files under `src/`, plus tests, rust/, remaining scripts and docs)** — the API-mediated import carries file content inside model-emitted payloads with a hard per-call ceiling; the complete tree rides the tarball and bundle byte-exact.
-2. **Binaries (85 files: QA screenshots, mix covers, PWA icons, 3 variable fonts)** — text-only transport cannot carry binary faithfully; all present in the tarball and bundle.
-3. **Oversize text (>130 KB)**: `DECISIONS.md` (555,608 B, the full D-1…D172 decision ledger) and `bun.lock` (231,699 B) — in the tarball.
-4. **QA/reference artifacts** (`.screenshots/`, `qa-shots/`, `np-ref-*`, `search-ref-*`, `rss-watch.sh`, `ia_india.json`, `public/mixroom-export.zip`) — excluded per the standing "unnecessary generated files" law; preserved in the tarball.
+## Secrets posture
 
-## Secrets posture (measured before any upload)
+- Real `.env` is NOT tracked and NOT imported (gitignored, local-only)
+- `.env.example` / `.env.production.example` are empty-valued templates
+- Only credential-shaped constant in source is the PUBLIC YouTube Music WEB_REMIX
+  key (publicly documented constant, commented as such)
+- Every import batch is re-scanned before push; no credentials ship anywhere
 
-- Env templates are empty-valued placeholders; the real `.env` is untracked by construction (`.gitignore`).
-- The only credential-shaped constant in the codebase is the public YouTube Music WEB_REMIX API key — a public constant, commented as such in `src/lib/sources/adapters/ytmusic.ts`.
-- The dev fallback secret is dev-only and fail-closed in production (`src/instrumentation.ts` refuses to boot without a ≥32-char random `NOVARA_AUTH_SECRET`).
+## Restore
 
-## Restore paths
-
-- **Full history**: `git clone novara-git-history-v4.bundle novara-restored` → 165 commits, fsck-clean, both branches.
-- **Complete working tree (incl. binaries)**: extract the tarball into the checkout.
-- **This repo**: `git clone` yields the import set above; combine with the tarball for a complete checkout.
+1. Clone this repo for the browsable source layer.
+2. Download the bundle + `SHA256SUMS.txt` from the delivery link, reassemble the
+   parts, verify `sha256sum -c`, then:
+   `git clone novara-git-history-v5.bundle restored && cd restored && git checkout main`
+   — byte-identical to the original tree, full history included.
