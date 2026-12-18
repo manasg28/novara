@@ -1,0 +1,121 @@
+# NOVARA — self-hosted deployment (Docker Compose).
+#
+#   1. cp .env.production.example .env   then edit (generate the secrets!)
+#   2. bun install && bunx prisma db push     # schema → ./db/custom.db (host-side)
+#   3. docker compose up -d --build
+#   4. ./scripts/healthcheck.sh
+#
+# The ONLY persistent state lives in ./db (mounted at /app/db): the SQLite
+# database (db/custom.db), user uploads (db/uploads/), the artwork cache
+# (db/artwork-cache/), and the provider quota ledger. Everything else is
+# disposable image content — recreate the container freely, never lose ./db.
+
+services:
+  app:
+    build:
+      context: .
+      # .dockerignore keeps .env, .novara-secrets, db/ and node_modules OUT of
+      # the build context — no secrets, no live database in image layers.
+    image: novara:latest
+    container_name: novara
+    ports:
+      # Left 3000:3000 so the optional Wave relay's localhost:3000 polling
+      # keeps working under `network_mode: host` (see the commented service
+      # below). To publish on another port, change the LEFT side only.
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      # `environment` WINS over `env_file` in Compose — this override is what
+      # makes the SQLite path correct inside the container. Prisma resolves
+      # RELATIVE file: URLs against the generated client's baked-in schema
+      # directory (node_modules/.prisma/client), NOT the process cwd — so the
+      # bare-metal default `file:./db/custom.db` would silently create a new
+      # empty database inside the image tree. In Docker, always use an
+      # ABSOLUTE path that lands inside the mounted volume.
+      DATABASE_URL: file:/app/db/custom.db
+    volumes:
+      # BIND mount, deliberately: the host-side tooling this repo ships
+      # (scripts/backup-db.sh, scripts/rotate-secret.sh, `bunx prisma db push`
+      # from the checkout) all expect the database at <project>/db/custom.db.
+      # A named volume would hide the live DB in /var/lib/docker/volumes and
+      # silently break every one of them.
+      # uid note: the container runs as `node` (uid 1000) — ensure ./db is
+      # writable by uid 1000 (`chown -R 1000:1000 db` if it ever mismatches).
+      # Named-volume alternative (backup via:
+      #   docker run --rm -v novara_db:/data -v "$PWD":/out alpine \
+      #     cp /data/custom.db /out/ ):
+      #   - novara-db:/app/db
+      - ./db:/app/db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 25s
+      retries: 3
+    # ── Resource notes ────────────────────────────────────────────────────────
+    # Production steady-state sits well under 512 MB (dev spikes are a dev-only
+    # phenomenon). A 1 GB-capped small VPS is fine; the `next build` spike is
+    # paid at IMAGE BUILD time — give the BUILD (not the container) headroom
+    # (the Dockerfile pins NODE_OPTIONS=--max-old-space-size=1536 for it).
+    # Compose honors these on a plain Docker host (no Swarm needed):
+    #
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 1g
+    #     reservations:
+    #       memory: 256m
+    #
+    # Logging hygiene (JSON file logs grow forever otherwise):
+    # logging:
+    #   driver: json-file
+    #   options:
+    #     max-size: "10m"
+    #     max-file: "5"
+
+  # ── OPTIONAL: The Wave live relay (socket.io, The Wave's "listening now"
+  #    rail + nudges). The Next app does NOT contain a socket server — this
+  #    tiny relay (mini-services/wave-socket) polls the app's API and pushes
+  #    deltas. WITHOUT IT, NOVARA works fine: the client socket simply never
+  #    connects and live presence stays empty. WITH IT, the relay's hardcoded
+  #    APP_ORIGIN (http://localhost:3000 — see mini-services/wave-socket/index.ts)
+  #    only resolves if it shares the host network namespace:
+  #
+  #  wave:
+  #    image: oven/bun:1.3-debian
+  #    working_dir: /relay
+  #    network_mode: host        # localhost:3000 must be the NOVARA app
+  #    volumes:
+  #      - ./mini-services/wave-socket:/relay
+  #    command: sh -c "bun install --frozen-lockfile && bun run index.ts"
+  #    restart: unless-stopped
+  #
+  #    (Clients reach it through the reverse proxy — the browser socket goes
+  #     to your public origin with ?XTransformPort=3033, and the proxy routes
+  #     that query to 127.0.0.1:3033. See DEPLOY.md §reverse proxy.)
+
+  # ── OPTIONAL: Caddy reverse proxy — automatic HTTPS (Let's Encrypt) ───────
+  #  caddy:
+  #    image: caddy:2
+  #    ports:
+  #      - "80:80"
+  #      - "443:443"
+  #    volumes:
+  #      - ./Caddyfile.production:/etc/caddy/Caddyfile:ro
+  #      - caddy-data:/data
+  #      - caddy-config:/config
+  #    restart: unless-stopped
+  #    # If the Wave relay runs (network_mode: host), Caddy reaches it on the
+  #    # host: point the proxy at host.docker.internal:3033 (add
+  #    # `extra_hosts: ["host.docker.internal:host-gateway"]` on Linux).
+  #
+  # volumes:
+  #   caddy-data:
+  #   caddy-config:
+
+# Top-level volume exists only for the commented-out named-volume alternative
+# above (the active deployment uses the ./db bind mount instead).
+volumes:
+  novara-db:

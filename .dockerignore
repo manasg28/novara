@@ -1,0 +1,58 @@
+# NOVARA — Docker build context exclusions.
+#
+# RULE: no secrets and no live state ever enter the build context (same law as
+# DEPLOY.md §6 for distributable archives). The image is built from source +
+# lockfile only; runtime state (SQLite db, uploads, artwork cache) is attached
+# at `docker run` time via a volume.
+
+# ── Secrets (P0 — never bake these into an image layer) ──────────────────────
+.env
+.env.*
+!.env.example
+!.env.production.example
+.novara-secrets/
+
+# ── Live state (must come from a volume, not the image) ──────────────────────
+db/
+upload/
+download/
+run/
+server.log
+server.log.*
+dev.log
+watchdog.log
+
+# ── Build artifacts (rebuilt inside the container) ───────────────────────────
+node_modules/
+.next/
+next-env.d.ts
+
+# ── Version control & sandbox tooling ────────────────────────────────────────
+.git/
+.gitignore
+.zscripts/
+.zshots/
+.screenshots/
+.tmp*/
+
+# ── Docs, snapshots, QA shots (not needed to compile) ────────────────────────
+*.md
+docs/
+examples/
+skills/
+tests/
+shots/
+qa-shots/
+audit-shots/
+screenshots/
+design-systems/
+mixroom-export/
+tool-results/
+deploy/
+mini-services/
+rust/
+Caddyfile
+
+# Keep package.json, bun.lock, prisma/, src/, public/, next.config.ts,
+# tsconfig.json, tailwind.config.ts, postcss.config.mjs, components.json —
+# those are the build inputs.
