@@ -90,7 +90,7 @@ therefore always uses an **absolute** path:
 | `SAAVN_BASE_URL` | optional | pin a self-hosted JioSaavn API base (kills the public mirror's cold starts) |
 | `YT_REGION` | optional | YouTube geo bias, ISO-3166 alpha-2, default `US` |
 | `AUDIUS_APP_NAME` | optional | Audius attribution, default `NOVARA` |
-| `ITUNES_COUNTRY` | optional | iTunes storefront, default `US` |
+| `ITUNES_COUNTRY` | optional | iTunes storefront, default `in` |
 | `NOVARA_ALLOW_LAN` | optional | `=1` lets source fetches hit LAN/private IPs (trusted networks only) |
 | `ALLOW_PRIVATE_SOURCES` | optional | `=1` disables the private-range guard entirely — **never in production** |
 | `NOVARA_QUOTA_FILE` | optional | quota ledger path; default `db/provider-quotas.json` |
