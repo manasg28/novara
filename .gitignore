@@ -1,0 +1,130 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# vercel
+.vercel
+
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+local-*
+.claude
+.z-ai-config
+*.log
+dev.log
+dev.out.log
+test
+prompt
+
+server.log
+# Skills directory
+/skills/
+
+# ── NOVARA D-26: local secrets, data & generated artefacts ──────────────────
+# Environment files (never commit real values; .env.example is the safe template)
+.env
+.env.local
+.env.*.local
+!.env.example
+!.env.production.example
+
+# Local SQLite databases, journals and runtime quota state
+/db/*.db
+/db/*.db-journal
+/db/*.db-wal
+/db/*.db-shm
+/db/provider-quotas.json
+
+# Generated tool artefacts and process IDs
+/tool-results/
+.zscripts/dev.pid
+.zscripts/q.ts
+.zscripts/q2.ts
+.zscripts/q3.ts
+
+# Personal user uploads (user content, not source)
+/db/artwork-cache/
+# User audio uploads — private user data, never commit (TASK 11)
+/db/uploads/
+
+# Personal user uploads (user content, not source)
+/upload/
+
+# TASK 18 research sample corpus (456/657 MB of ffprobe-verified JioSaavn AAC —
+# re-collect with: bun agent-ctx/t18-sample-harness.ts collect-batch && inspect && serve)
+public/t18-samples/
+agent-ctx/t18-samples/
+
+# Phase 5b — runtime state (never in git)
+db/
+run/
+.env.bak-*
+watchdog.log
+
+# NOVARA — local data, secrets, and working artifacts never enter git (5b law)
+/.novara-secrets/
+/run/
+/db/
+/shots/
+/.tmp4c/
+/agent-ctx/
+*.log
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env.bak-*
+
+# Rust build artifacts — the source is the deliverable, not target/
+rust/novara-audio-intel/target/
+
+# ── D162 hygiene: heavyweight working artefacts never enter git ──────────────
+# The download archives are generated locally (scripts/build-download-archive);
+# the OLD tracked ones contained db/custom.db (user rows) — untracked now.
+/download/*.tar.gz
+# QA screenshots / visual audit outputs
+/.zshots/
+/.screenshots/
+/screenshots/
+/qa-shots/
+/design-systems/
+/mixroom-export/
+# Research / reference strays
+/ia_india.json
+/np-ref-*.jpg
+/search-ref-*.jpg
+/rss-watch.sh
+/.zscripts/verify-2b/
