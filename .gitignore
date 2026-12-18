@@ -128,3 +128,9 @@ rust/novara-audio-intel/target/
 /search-ref-*.jpg
 /rss-watch.sh
 /.zscripts/verify-2b/
+/download/
+/audit-shots/
+/public/screenshots/
+/public/reports/
+/np-ref-*.png
+/public/mixroom-export.zip
