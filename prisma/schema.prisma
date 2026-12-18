@@ -1,0 +1,614 @@
+// NOVARA MUSIC — Database schema (v1.0 Foundation)
+//
+// Rules encoded here:
+//  - Canonical identity (Recording + TrackIdentifier) is separate from provider
+//    identity (TrackSource.externalId). Provider IDs are never primary keys.
+//  - SQLite datasource (sandbox constraint, D-1): no native enums/arrays — enum-like
+//    values are String columns validated by Zod contracts at the API layer.
+//  - UUID primary keys, FK constraints, indexes, unique constraints, timestamps.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ────────────────────────────── Identity & users ──────────────────────────────
+
+model User {
+  id           String   @id @default(uuid(4))
+  email        String   @unique
+  passwordHash String
+  displayName  String
+  role         String   @default("USER") // USER | ADMIN
+  plan         String   @default("FREE") // FREE | PREMIUM
+  isActive     Boolean  @default(true)
+  territory    String   @default("*") // ISO-3166 alpha-2 or "*"
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions          Session[]
+  preference        UserPreference?
+  playlists         Playlist[]
+  libraryItems      UserLibrary[]
+  uploads           Upload[]
+  playbackSessions  PlaybackSession[]
+  playbackEvents    PlaybackEvent[]
+  connectedAccounts ConnectedAccount[]
+  subscriptions     Subscription[]
+  entitlements      Entitlement[]
+  artistProfile     ArtistProfile?
+  auditLogs         AuditLog[]
+  tasteProfile      TasteProfile?
+  recEvents         RecEvent[]
+
+  @@index([email])
+}
+
+model Session {
+  id         String   @id @default(uuid(4))
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent  String?
+  ip         String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model UserPreference {
+  id                String   @id @default(uuid(4))
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme             String   @default("dark")
+  accent            String   @default("brass")
+  volume            Float    @default(0.9)
+  autoplayRadio     Boolean  @default(true)
+  explicitFilter    Boolean  @default(false)
+  preferredSourceIds String  @default("[]") // JSON array of source ids (user ranking hint)
+  updatedAt         DateTime @updatedAt
+}
+
+// ────────────────────────────── Catalog: canonical ────────────────────────────
+
+model Artist {
+  id             String   @id @default(uuid(4))
+  name           String
+  normalizedName String
+  imageUrl       String?
+  sourceId       String? // provenance
+  externalId     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  albums     Album[]
+  tracks     Track[]
+  recordings Recording[]
+  profile    ArtistProfile?
+
+  @@unique([sourceId, externalId])
+  @@index([normalizedName])
+}
+
+model Album {
+  id             String   @id @default(uuid(4))
+  title          String
+  normalizedTitle String
+  artistId       String?
+  artist         Artist?  @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  coverUrl       String?
+  releaseYear    Int?
+  sourceId       String?
+  externalId     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tracks Track[]
+
+  @@unique([sourceId, externalId])
+  @@index([normalizedTitle])
+  @@index([artistId])
+}
+
+model Track {
+  id                String   @id @default(uuid(4))
+  title             String
+  normalizedTitle   String
+  artistId          String?
+  artist            Artist?  @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  albumId           String?
+  album             Album?   @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  albumOrder        Int?
+  durationMs        Int?
+  artworkUrl        String?
+  genre             String?
+  explicit          Boolean  @default(false)
+  popularity        Int      @default(0) // play_count at ingest time
+  releasedAt        DateTime?
+  sourceId          String? // provenance (where the canonical entry was discovered)
+  externalId        String?
+  primaryRecordingId String? @unique
+  primaryRecording  Recording? @relation("TrackPrimaryRecording", fields: [primaryRecordingId], references: [id], onDelete: SetNull)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  playlistItems    PlaylistTrack[]
+  playbackSessions PlaybackSession[]
+
+  @@index([normalizedTitle])
+  @@index([artistId])
+  @@index([albumId])
+  @@index([popularity])
+}
+
+// The canonical recorded rendition. The ONLY entity playback resolution targets.
+model Recording {
+  id              String   @id @default(uuid(4))
+  title           String
+  normalizedTitle String
+  artistId        String?
+  artist          Artist?  @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  durationMs      Int?
+  year            Int?
+  identityKey     String @unique // deterministic identity key: normTitle|normArtist|durBucket
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  track          Track?          @relation("TrackPrimaryRecording")
+  identifiers    TrackIdentifier[]
+  sources        TrackSource[]
+  rights         RightsRecord?
+  playbackSessions PlaybackSession[]
+
+  @@index([identityKey])
+  @@index([normalizedTitle])
+}
+
+// Standard identifiers only (ISRC, MusicBrainz…). NOT provider IDs.
+model TrackIdentifier {
+  id          String    @id @default(uuid(4))
+  recordingId String
+  recording   Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  type        String // ISRC | GTIN | MUSICBRAINZ | UPC | CUSTOM
+  value       String
+  createdAt   DateTime  @default(now())
+
+  @@unique([type, value])
+  @@index([recordingId])
+}
+
+// Mapping of a canonical Recording to one provider's rendition of it.
+model TrackSource {
+  id              String    @id @default(uuid(4))
+  recordingId     String
+  recording       Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  sourceId        String
+  externalId      String // provider's track ID
+  externalUrl     String?
+  matchConfidence Float     @default(1.0) // 1.0 = source-provided identity (exact)
+  verified        Boolean   @default(true) // true when identity came from the source itself
+  metadataJson    String? // provider-specific metadata snapshot (JSON)
+  lastVerifiedAt  DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([sourceId, externalId])
+  @@index([recordingId])
+}
+
+// ────────────────────────────── Sources ───────────────────────────────────────
+
+model SourceRegistry {
+  id                    String   @id // slug: audius | jamendo | upload | …
+  name                  String
+  kind                  String // AUDIUS | JAMENDO | UPLOAD | FUNKWHALE | NAVIDROME | RADIO | COMMERCIAL
+  status                String   @default("NOT_CONFIGURED") // CONNECTED | NOT_CONFIGURED | AUTH_REQUIRED | DEGRADED | UNAVAILABLE | DISABLED
+  enabled               Boolean  @default(true)
+  requiresCredentials   Boolean  @default(false)
+  credentialsConfigured Boolean  @default(false)
+  priority              Int      @default(50) // lower = preferred in ranking baseline
+  baseUrl               String?
+  docsUrl               String?
+  attribution           String?
+  capabilitiesJson      String   @default("{}")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  health        SourceHealth?
+  // TrackSource.sourceId and Upload references are logical slugs, not FKs —
+  // queried via where: { sourceId } to keep provider identity loosely coupled.
+}
+
+model SourceHealth {
+  id                  String   @id @default(uuid(4))
+  sourceId            String   @unique
+  source              SourceRegistry @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  status              String   @default("UNKNOWN") // HEALTHY | DEGRADED | DOWN | UNKNOWN
+  latencyMs           Int?
+  lastCheckedAt       DateTime?
+  lastSuccessAt       DateTime?
+  lastFailureAt       DateTime?
+  consecutiveFailures Int      @default(0)
+  circuitState        String   @default("CLOSED") // CLOSED | OPEN | HALF_OPEN
+  circuitOpenedAt     DateTime?
+  successRate         Float    @default(1.0)
+  detailJson          String?
+  updatedAt           DateTime @updatedAt
+}
+
+// ────────────────────────────── Rights ────────────────────────────────────────
+
+model RightsRecord {
+  id                    String    @id @default(uuid(4))
+  recordingId           String    @unique
+  recording             Recording @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  category              String // PUBLIC_DOMAIN | CREATIVE_COMMONS | DIRECT_ARTIST_LICENSE | LICENSED_DISTRIBUTION | USER_OWNED
+  licenseId             String? // e.g. CC-BY-4.0, Jamendo license id
+  status                String    @default("PENDING") // VERIFIED | PENDING | SUSPENDED | REJECTED
+  commercialAllowed     Boolean   @default(false)
+  redistributionAllowed Boolean   @default(false)
+  offlineAllowed        Boolean   @default(false)
+  attributionRequired   Boolean   @default(false)
+  attributionText       String?
+  validFrom             DateTime?
+  validUntil            DateTime?
+  conditionsJson        String? // source-specific conditions (JSON)
+  verifiedBy            String?
+  verifiedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  evidence       RightsEvidence[]
+  territoryRules TerritoryRule[]
+}
+
+model RightsEvidence {
+  id             String       @id @default(uuid(4))
+  rightsRecordId String
+  rightsRecord   RightsRecord @relation(fields: [rightsRecordId], references: [id], onDelete: Cascade)
+  type           String // API_DOCS | LICENSE_URL | ADMIN_REVIEW | SOURCE_STATEMENT | USER_ATTESTATION
+  reference      String
+  note           String?
+  capturedAt     DateTime     @default(now())
+  capturedBy     String?
+
+  @@index([rightsRecordId])
+}
+
+model TerritoryRule {
+  id             String       @id @default(uuid(4))
+  rightsRecordId String
+  rightsRecord   RightsRecord @relation(fields: [rightsRecordId], references: [id], onDelete: Cascade)
+  territory      String // ISO-3166 alpha-2 or "*" for worldwide
+  allowed        Boolean      @default(true)
+  reason         String?
+  createdAt      DateTime     @default(now())
+
+  @@unique([rightsRecordId, territory])
+  @@index([rightsRecordId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid(4))
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String // RIGHTS_VERIFY | RIGHTS_SUSPEND | SOURCE_DISABLE | TAKEDOWN | …
+  targetType String
+  targetId   String
+  detailJson String?
+  createdAt  DateTime @default(now())
+
+  @@index([targetType, targetId])
+  @@index([action])
+}
+
+// ────────────────────────────── Personal music ────────────────────────────────
+
+model Playlist {
+  id          String   @id @default(uuid(4))
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  isPublic    Boolean  @default(false)
+  isRadio     Boolean  @default(false) // radio stations are persisted playlists
+  stationKey  String?  // e.g. "genre:Electronic" | "artist:<recordingId>"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items PlaylistTrack[]
+
+  @@index([userId])
+}
+
+model PlaylistTrack {
+  id          String   @id @default(uuid(4))
+  playlistId  String
+  playlist    Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  trackId     String?
+  track       Track?   @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  position    Int
+  addedAt     DateTime @default(now())
+
+  @@index([playlistId])
+  @@unique([playlistId, position])
+}
+
+model UserLibrary {
+  id       String   @id @default(uuid(4))
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemType String // TRACK | ALBUM | ARTIST | PLAYLIST
+  itemId   String
+  addedAt  DateTime @default(now())
+
+  @@unique([userId, itemType, itemId])
+  @@index([userId, itemType])
+}
+
+// ────────────────────────────── Playback ──────────────────────────────────────
+
+model PlaybackSession {
+  id                  String    @id @default(uuid(4))
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Nullable for live-radio sessions (stations are not catalog recordings).
+  recordingId         String?
+  recording           Recording? @relation(fields: [recordingId], references: [id], onDelete: Cascade)
+  trackId             String?
+  track               Track?    @relation(fields: [trackId], references: [id], onDelete: SetNull)
+  sourceId            String
+  // Live-radio session metadata (recordingId is null for radio)
+  stationName         String?
+  stationHomepage     String?
+  status              String    @default("ACTIVE") // ACTIVE | ENDED | FAILED | EXPIRED
+  transport           String    @default("PROGRESSIVE") // PROGRESSIVE | HLS | DASH
+  playbackUrl         String? // authorized resource (never a client-supplied URL)
+  descriptorExpiresAt DateTime?
+  positionMs          Int       @default(0)
+  durationMs          Int?
+  // TASK 11 S1-S3: server-accumulated audible-listen time. Every accepted
+  // event credits at most the position delta it plausibly advanced, capped by
+  // the wall clock that actually elapsed (paused/silent time earns nothing,
+  // a jumped position cannot outrun real time). Stats sum THIS column, not
+  // the client's claimed positionMs. 0 on legacy rows → stats fall back to
+  // the legacy position-based estimate for those rows only.
+  listenedMs          Int       @default(0)
+  quality             String?
+  licenseId           String?
+  failoverCount       Int       @default(0)
+  clientInfoJson      String?
+  startedAt           DateTime  @default(now())
+  lastActivityAt      DateTime  @default(now())
+  endedAt             DateTime?
+  // T09 qualified-listen gate: set ONCE when audible playback first proves
+  // itself (position ≥ min(30s, ½ duration) or COMPLETE). History, stats and
+  // play counts read ONLY qualified sessions — prefetch/hover resolves mint
+  // sessions that never qualify and never appear as "listening".
+  qualifiedAt         DateTime?
+  events              PlaybackEvent[]
+
+  @@index([userId, startedAt])
+  @@index([status])
+  @@index([recordingId])
+}
+
+model PlaybackEvent {
+  id         String           @id @default(uuid(4))
+  sessionId  String
+  session    PlaybackSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type       String // START | PLAY | PAUSE | SEEK | COMPLETE | BUFFER | ERROR | FAILOVER | REFRESH | END
+  positionMs Int              @default(0)
+  detailJson String?
+  occurredAt DateTime         @default(now())
+
+  @@index([sessionId])
+  @@index([userId, occurredAt])
+}
+
+// ────────────────────────────── Uploads (user-owned) ──────────────────────────
+
+model Upload {
+  id          String   @id @default(uuid(4))
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName    String
+  storedPath  String? // server-side storage path (null for localOnly)
+  mimeType    String
+  sizeBytes   Int
+  durationMs  Int?
+  title       String
+  artistName  String?
+  albumName   String?
+  fingerprint String // sha256 of bytes (server) or of name+size (localOnly)
+  status      String   @default("READY") // READY | PROCESSING | FAILED
+  localOnly   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ────────────────────────────── Artist profiles ───────────────────────────────
+
+model ArtistProfile {
+  id        String   @id @default(uuid(4))
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artistId  String?  @unique
+  artist    Artist?  @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  bio       String?
+  linksJson String?
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ────────────────────────────── Connections, billing ──────────────────────────
+
+model ConnectedAccount {
+  id                   String    @id @default(uuid(4))
+  userId               String
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceId             String
+  externalUserId       String?
+  accessTokenEncrypted String? // AES-256-GCM ciphertext
+  refreshTokenEncrypted String?
+  scopes               String?
+  status               String    @default("ACTIVE") // ACTIVE | EXPIRED | REVOKED | ERROR
+  expiresAt            DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@unique([userId, sourceId])
+}
+
+model Subscription {
+  id                 String    @id @default(uuid(4))
+  userId             String
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan               String    @default("FREE") // FREE | PREMIUM
+  status             String    @default("ACTIVE") // ACTIVE | PENDING | CANCELED | INCOMPLETE
+  provider           String    @default("NONE") // NONE | STRIPE | …
+  externalRef        String?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Entitlement {
+  id        String    @id @default(uuid(4))
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String // LISTENING_STATS | ADVANCED_THEMES | LIBRARY_SYNC | OFFLINE | …
+  source    String    @default("PLAN") // PLAN | GRANT
+  value     String?
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([userId, key])
+}
+
+// ──────────────────────── Listening intelligence (TASK 13) ───────────────────
+// The per-user taste profile: ONE row per listener holding the explainable
+// signal document (artist/genre/album/track affinity counters + skips +
+// capped search terms). Every signal traces to a real, qualified event —
+// prefetch resolves can never write here (they never qualify), paused time
+// never earns listenedMs (server-authoritative), failed playback never
+// qualifies. Not an opaque score: the JSON document IS the debug surface.
+
+model TasteProfile {
+  id             String    @id @default(uuid(4))
+  userId         String    @unique
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version        Int       @default(1) // signal-document schema version
+  signalsJson    String    @default("{}")
+  // Denormalized honest counters for cheap maturity reads (kept in sync on
+  // every signal mutation; recomputed by rebuild).
+  qualifiedPlays Int       @default(0)
+  lastEventAt    DateTime?
+  lastRebuildAt  DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+// Recommendation feedback: what was SURFACED (impression) and what was TAPPED
+// (select) from personalised surfaces. A display is never treated as a like —
+// impressions and genuine listening (qualified sessions) stay separate
+// measures. Budgeted per user (capped rows) and user-scoped end to end.
+model RecEvent {
+  id          String   @id @default(uuid(4))
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String // IMPRESSION | SELECT
+  surface     String // home:made-for-you | home:because | home:discover-new | radio:personal | …
+  refKey      String // the surfaced item's provider identity: sourceId:externalId
+  trackKey    String   // normalized title|artist — joins impressions across providers
+  recordingId String?  // known post-resolve for SELECTs (via TrackSource join)
+  rank        Int      @default(0) // position on its shelf (0-based)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, type, createdAt])
+  @@index([userId, surface, createdAt])
+}
+
+
+
+// ──────────────────────────── The Wave (social room) ─────────────────────────
+// No-login listening room: a persona is a device-generated name + hue, the
+// feed is ONE kind of post ("is listening to"), reactions are canonical keys,
+// replies are capped dedications. Presence = played in the last 5 minutes.
+
+model Persona {
+  id         String   @id // device-generated identity id (client-supplied)
+  deviceId   String
+  name       String   @unique
+  hue        Int      @default(24) // 0-360 identity color
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  posts     WavePost[]
+  reactions WaveReaction[]
+  replies   WaveReply[]
+
+  @@index([deviceId])
+  @@index([lastSeenAt])
+}
+
+model WavePost {
+  id         String   @id @default(uuid(4))
+  personaId  String
+  persona    Persona  @relation(fields: [personaId], references: [id], onDelete: Cascade)
+  title      String
+  artist     String
+  artworkUrl String?
+  sourceId   String?
+  externalId String?
+  createdAt  DateTime @default(now())
+
+  reactions WaveReaction[]
+  replies   WaveReply[]
+
+  @@index([personaId, createdAt])
+  @@index([createdAt])
+}
+
+model WaveReaction {
+  id        String   @id @default(uuid(4))
+  postId    String
+  post      WavePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  personaId String
+  persona   Persona  @relation(fields: [personaId], references: [id], onDelete: Cascade)
+  emoji     String // heart | fire | clap | sparkle (canonical keys)
+  createdAt DateTime @default(now())
+
+  @@unique([postId, personaId, emoji])
+  @@index([postId])
+}
+
+model WaveReply {
+  id        String   @id @default(uuid(4))
+  postId    String
+  post      WavePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  personaId String
+  persona   Persona  @relation(fields: [personaId], references: [id], onDelete: Cascade)
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([postId, createdAt])
+}
