@@ -13,14 +13,14 @@
 
 import { get as idbGet, set as idbSet } from "idb-keyval";
 
-/** Buckets of in, max] pairs — 600 bars is the right density for a 36px
+/** Buckets of [min, max] pairs — 600 bars is the right density for a 36px
  *  timeline at every viewport width the desktop stage supports. */
 const BUCKETS = 600;
 
 /** Session memo — a re-open of the stage never re-reads IndexedDB. */
 const memory = new Map<string, Float32Array>();
 
-/** The peaks for one track — in0, max0, min1, max1, …], mono-averaged,
+/** The peaks for one track — [min0, max0, min1, max1, …], mono-averaged,
  *  visually-strided (step 4) because a 36px bar shows the shape, not the
  *  sample truth. null = no peaks (the caller keeps the hairline). */
 export async function getWavePeaks(src: string, cacheKey: string): Promise<Float32Array | null> {

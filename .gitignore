@@ -53,7 +53,7 @@ server.log
 # Skills directory
 /skills/
 
-# ── NOVARA D-26: local secrets, data & generated artefacts ──────────────────
+# ── NOVARA D-26: local secrets, data & generated artefacts ──────────────
 # Environment files (never commit real values; .env.example is the safe template)
 .env
 .env.local
@@ -134,3 +134,6 @@ rust/novara-audio-intel/target/
 /public/reports/
 /np-ref-*.png
 /public/mixroom-export.zip
+
+# D168 — preservation delivery artifacts (served via /delivery/, never tracked)
+/public/delivery/

@@ -1,3 +1,5 @@
+"use client";
+
 // NOVARA — application + player store (zustand).
 // One store: auth, view routing, and the unified player state. The PUBLIC
 // interface (NovaraState) is the whole surface; implementation composes from
@@ -8,10 +10,9 @@
 // The AudioEngine is imperative; the transport slice drives it and receives
 // its callbacks.
 
-"use client";
-
 import { create } from "zustand";
 import type { AuthUserView, PlaybackDescriptorView, TrackView } from "../api-client";
+import { audioEngine } from "./audio-engine";
 import { createIdentitySlice } from "./slices/identity";
 import { createUiChromeSlice } from "./slices/ui-chrome";
 import { createTransportSlice, getArmedNextTrackId, prefetchedDescriptors } from "./slices/transport";
@@ -229,5 +230,9 @@ if (process.env.NODE_ENV !== "production" && typeof window !== "undefined") {
   (window as unknown as { __novaraPlayerDebug?: object }).__novaraPlayerDebug = {
     prefetchedDescriptors,
     armedNextTrackId: getArmedNextTrackId,
+    // DEV-ONLY engine introspection — the keep-sounding switch's internals
+    // (scratch readyState, promotion state) are otherwise invisible to eval,
+    // and debugging "no sound" blind costs hours.
+    engine: audioEngine,
   };
 }
