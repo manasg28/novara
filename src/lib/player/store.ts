@@ -1,5 +1,3 @@
-"use client";
-
 // NOVARA — application + player store (zustand).
 // One store: auth, view routing, and the unified player state. The PUBLIC
 // interface (NovaraState) is the whole surface; implementation composes from
@@ -9,6 +7,8 @@
 // keeper, ledgers, persistence, media session) live in slices/transport.ts.
 // The AudioEngine is imperative; the transport slice drives it and receives
 // its callbacks.
+
+"use client";
 
 import { create } from "zustand";
 import type { AuthUserView, PlaybackDescriptorView, TrackView } from "../api-client";
