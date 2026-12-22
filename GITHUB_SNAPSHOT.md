@@ -1,55 +1,42 @@
-# GITHUB_SNAPSHOT — repository state, verification gates, restore paths
+# GITHUB SNAPSHOT — manasg28/novara (public)
 
-_Last updated 2026-12-23, during the D187 push pass (owner directive: "push everything, don't miss anything"). Ledger of record: `DECISIONS.md` **D187 + D187-EXEC** (in the worktree tar; the copy here predates the oversize-file law — DECISIONS.md rides the artifacts, see §3)._
+**Truth source:** local sandbox repo `/home/z/my-project`, HEAD `bb5b05f` (D188-prep on D187-EXEC `1249d20`).
+**Remote model:** GitHub converges to **byte-exact FILE state** via sha-gated sync commits — not a mirror of local commit history. Every landed file is verified with `git hash-object` locally vs the remote blob sha (the "SHA gate").
 
-## 1. What this repository contains right now
-
-**Byte-exact, blob-SHA-gated this session (git hash-object vs remote blob sha — all MATCH):**
-
-- D185 law cores: `src/lib/playback/race.ts` `f06e7286`, `src/lib/player/queue-math.ts` `693c4e82`, `src/lib/catalog/feed-exclude.ts` `b6e422b0`
-- D185 operations: `scripts/no-resurrection-guard.sh` `16c194ee`, `scripts/gen-brand-rasters.ts` `72d78f2d`, `scripts/d185-search-sweep.sh` `7f7fc05a`, `scripts/probe-playback.ts` `1d16fdfe`
-- D186 theme/appearance/nav/PWA layer: `src/lib/ui-theme.ts` `bb9c39db`, `src/lib/accent-pref.ts` `73ed5506`, `src/lib/nav-intent.ts` `3e3acb55`, `src/lib/pwa.ts` `8e0d761e`, `src/app/layout.tsx` `d2694d23`, `src/lib/player/store.ts` `a7196751`, `public/sw.js` `64be2f22`, `src/app/manifest.ts` `15c9fbbf`
-
-**Drift-stuck (functionally identical, comment-divider bytes differ — the import queue re-pushes them with SHA gates + retries):** `tests/d185-laws.test.ts`, `tests/d185-race-law.test.ts`, `tests/d185-resurrection.test.ts`.
-
-**Known stale (the old D168/D177-era snapshot):** most of `src/`, `docs/`, `prisma/`, root configs — the import queue (§2) replaces them in rank order.
-
-## 2. The import queue (converges the remote to byte-exact)
-
-`/home/z/backup-delivery/github-import-queue.json` (rebuilt 2026-12-23 from git itself — path + `git hash-object` sha + bytes + rank, zero transcription): **479 text files ≤ 200 KB, 4.35 MB**, ranked (1 = functional src, 2 = tests, 3 = scripts/docs/configs, 4 = rest). Drained by scheduled job **NOVARA GitHub importer** (platform job 583623, 3 runs/day — the platform's scheduler cap): ≤ 150 KB per run, ONE `push_files` commit per run, **verify-then-advance** (remote blob sha vs queue sha; mismatch = retry, 3 strikes = stuck + logged). Hard prohibitions written into the job: never git-commit locally, never edit project files, never push any mixroom/vibe/manifest.webmanifest path.
-
-Oversize text rides artifacts only: `DECISIONS.md` (659 KB), `bun.lock` (236 KB). Binaries (108 files, 42 MB — fonts, icon rasters, covers, splash, QA screenshots) ride artifacts only: the plugin JSON transport mangles binary content (platform fact, D168 + D187).
-
-## 3. The complete project — every byte, one origin away
-
-The artifacts at this app's public origin carry **100% of the project**: full git history AND every binary AND the oversize ledger. Regenerated at the clean HEAD `1249d20` (after the fifth-resurrection purge — the tree's only mixroom/vibe remnants are historical QA screenshots and audit documentation, tracked deliberately).
-
-| Artifact | Size | SHA-256 (first 16) |
-|---|---|---|
-| `/delivery/novara-git-history-v7.bundle` | 647,662,821 B | `5cea524fe7dfb9dc` |
-| `/delivery/novara-v7-part-00` … `-13` | same bundle, 14 parts (~46 MB) | reassembly sha == bundle sha `5cea524fe7dfb9dc…` (verified) |
-| `/delivery/novara-worktree-v7.tar.gz` | 42,781,210 B — tracked tree @ `1249d20` | `58bc5a26083bf91e` |
-| `/delivery/SHA256SUMS.txt`, `/delivery/MANIFEST.md` | checksums + restore instructions | all 16 entries OK (`sha256sum -c`) |
-
-Range/206 verified. Bundle `git bundle verify`: **complete history** (refs/heads/main @ 1249d20).
-
-**Restore the full repository:**
+## Deploy from GitHub (the owner's server flow)
 
 ```bash
-cat novara-v7-part-* > novara-git-history-v7.bundle
-git bundle verify novara-git-history-v7.bundle
-git clone -b main novara-git-history-v7.bundle novara
+git clone https://github.com/manasg28/novara && cd novara
+cp .env.production.example .env      # fill real values (NOVARA_AUTH_SECRET REQUIRED — server refuses to boot without it)
+bun install                          # postinstall auto-runs `bun run assets:restore` (rebuilds fonts/wasm/icons byte-exact)
+bun run build                        # next build (standalone)
+bun run start                        # NODE_ENV=production, serves on the host/port you map
 ```
 
-**The ONLY push that needs credentials (owner path):** from the restored clone, `git push --force https://github.com/manasg28/novara main` — force replaces this remote's incremental sync-commit chain with the true local history.
+- **Binaries travel as text:** the sync transport is text-only, so the 29 deploy-essential binaries (3 variable fonts, wasm analyzer, PWA icon set, splash, mix covers, favicon, og-cover — 1.67 MB) ride as base64 shards in `assets-b64/` with a sha256 manifest. `scripts/decode-assets.ts` restores them byte-exact (idempotent; wired to `postinstall`). A corrupt shard fails loudly instead of shipping a broken font.
+- **bun.lock is artifact-only** (236 KB, above the transport's per-call budget): a fresh clone resolves dependencies from `package.json` via plain `bun install`; `--frozen-lockfile` requires the lockfile from the artifact bundle below.
+- **DECISIONS.md is artifact-only** (663 KB) for the same reason — the full decision log lives in the bundle, not the git remote.
+- **The SQLite DB is not in git** (never committed, by law): Prisma creates it — `bunx prisma db push` (or `bun run db:push`) on first deploy. `DATABASE_URL` in `.env` points it at `file:/srv/novara/db/custom.db` (or wherever the server keeps it).
 
-## 4. Why this shape (honest constraints, D187 audit)
+## What is on the remote (state of this snapshot)
 
-- The sandbox holds **no git credentials** (verified: ls-remote fails unauthenticated, no gh CLI, no env token, /app unreadable, sudo gated) — a true `git push` is impossible from inside; the plugin transport is the only path.
-- The plugin transport moves TEXT only; it mangles binaries. Hence: byte-exact text sync via gated batches + artifacts for binaries/oversize.
-- Transcription drift is real (the SHA gate caught 3 of 18 direct pushes this session — comment-divider bytes only, zero functional difference). The queue's verify-then-advance loop exists precisely to converge those.
-- The working tree HEAD (`1249d20`) is the authoritative tree; it passed the local gate set this session (126 tests green file-by-file — the box OOMs on the single full-suite run while the dev server holds 1.2 GB, an environmental fact recorded in D186 and re-confirmed in D187).
+- **Landed byte-exact (sha-gated):** the full config layer (next.config.ts, package.json with `assets:restore`, tsconfig, tailwind/postcss/eslint, Dockerfile, docker-compose, DEPLOY.md, ARCHITECTURE.md, SECURITY.md, README.md), the D185 law cores (`playback/race.ts`, `player/queue-math.ts`, `catalog/feed-exclude.ts`), the player store + 9 slices + queue-math, the D186 theme/appearance layer (`ui-theme.ts`, `accent-pref.ts`, `nav-intent.ts`, `pwa.ts`), `layout.tsx` (toast-seat 152px + pre-paint bootstrap), `manifest.ts` (PWA route), `public/sw.js` r3, `instrumentation.ts` (boot warmers), prisma schema, the three d185 test suites, the guard + raster/probe/sweep scripts, and the asset-pack layer (`pack-assets.ts`, `decode-assets.ts`, `package.json` wiring).
+- **In flight (queue v4):** 471 remaining files / ~6.2 MB — rank 0 = the 30 `assets-b64/` shards, then src (lib → components → features → app), tests, scripts/docs, the rest. Three parallel importer jobs (583652 A / 583653 B / 583654 C) drain ~150 KB per run at the platform's 3-runs/day cap each, verify-then-advance, and can never push mixroom/vibe/manifest.webmanifest/.env/db paths (hard prohibitions in their payloads).
+- **Deleted from the remote (resurrection purge):** `src/middleware.ts`, `src/components/mixroom/**` — stale D168/D177-era paths removed locally in D186; the remote must obey the same law.
 
-## 5. Security posture
+## True history + full binaries (the one-command path)
 
-Zero credentials in every pushed file (full-set scan; the only hit is the public YouTube Music WEB_REMIX innertube constant, commented as public-by-design). `.env*`, `db/`, `node_modules/`, `.next/`, `public/delivery/` untracked (gitignore audited). Real secrets stay env-only.
+The remote's commit chain is sync commits, not the project's real 168-commit history. To land TRUE history AND every binary as real files (no base64, no artifacts needed):
+
+```bash
+# on the sandbox's public preview: download all parts from /delivery/
+cat novara-v7-part-* > novara.bundle && git bundle verify novara.bundle
+git clone -b main novara.bundle novara-full && cd novara-full
+git push --force https://github.com/manasg28/novara main   # owner credentials required
+```
+
+`public/delivery/` (served by the running app) holds `novara-git-history-v7.bundle` + split parts + `novara-worktree-v7.tar.gz` + `SHA256SUMS.txt` + `MANIFEST.md` — `sha256sum -c` gates the reassembly.
+
+## Secrets posture (public repo)
+
+Audited 2026-12-23 (D188): no `.env`/key/secret file was ever tracked in local history (`git log --all --diff-filter=A` empty for `.env`, `*.pem`, `*.key`, `.novara-secrets*`, `db/*`); tracked templates (`.env.example`, `.env.production.example`) carry empty credential slots only; `.gitignore` blocks `.env*`, `*.db`, `.novara-secrets/`, uploads. The only key-shaped string in source is the **public** YouTube Music WEB_REMIX API key (`src/lib/sources/adapters/ytmusic.ts`) — a public constant embedded in YouTube Music's own web client, annotated as such in code.
