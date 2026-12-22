@@ -1,6 +1,6 @@
 # GITHUB_SNAPSHOT — repository state, verification gates, restore paths
 
-_Last updated 2026-12-23, during the D187 push pass (owner directive: "push everything, don't miss anything"). Ledger of record: `DECISIONS.md` **D187** + D187-EXEC (in the worktree tar; the copy on this remote predates the oversize-file law — DECISIONS.md rides the artifacts, see §3)._
+_Last updated 2026-12-23, during the D187 push pass (owner directive: "push everything, don't miss anything"). Ledger of record: `DECISIONS.md` **D187 + D187-EXEC** (in the worktree tar; the copy here predates the oversize-file law — DECISIONS.md rides the artifacts, see §3)._
 
 ## 1. What this repository contains right now
 
@@ -12,7 +12,7 @@ _Last updated 2026-12-23, during the D187 push pass (owner directive: "push ever
 
 **Drift-stuck (functionally identical, comment-divider bytes differ — the import queue re-pushes them with SHA gates + retries):** `tests/d185-laws.test.ts`, `tests/d185-race-law.test.ts`, `tests/d185-resurrection.test.ts`.
 
-**Known stale (the old D168/D177-era snapshot):** most of `src/`, all of `tests/` except the drift-stuck trio, `docs/`, `prisma/`, root configs — the import queue (§2) replaces them in rank order.
+**Known stale (the old D168/D177-era snapshot):** most of `src/`, `docs/`, `prisma/`, root configs — the import queue (§2) replaces them in rank order.
 
 ## 2. The import queue (converges the remote to byte-exact)
 
@@ -22,16 +22,16 @@ Oversize text rides artifacts only: `DECISIONS.md` (659 KB), `bun.lock` (236 KB)
 
 ## 3. The complete project — every byte, one origin away
 
-The artifacts at this app's public origin carry **100% of the project**: full git history AND every binary AND the oversize ledger.
+The artifacts at this app's public origin carry **100% of the project**: full git history AND every binary AND the oversize ledger. Regenerated at the clean HEAD `1249d20` (after the fifth-resurrection purge — the tree's only mixroom/vibe remnants are historical QA screenshots and audit documentation, tracked deliberately).
 
 | Artifact | Size | SHA-256 (first 16) |
 |---|---|---|
-| `/delivery/novara-git-history-v7.bundle` | 647,659,859 B | `0913dfedbf9b997d` |
-| `/delivery/novara-v7-part-00` … `-13` | same bundle, 14 parts (~46 MB) | reassembly sha == bundle sha (verified) |
-| `/delivery/novara-worktree-v7.tar.gz` | 43,141,171 B — tracked tree @ `24ea44e` | in `SHA256SUMS.txt` |
+| `/delivery/novara-git-history-v7.bundle` | 647,662,821 B | `5cea524fe7dfb9dc` |
+| `/delivery/novara-v7-part-00` … `-13` | same bundle, 14 parts (~46 MB) | reassembly sha == bundle sha `5cea524fe7dfb9dc…` (verified) |
+| `/delivery/novara-worktree-v7.tar.gz` | 42,781,210 B — tracked tree @ `1249d20` | `58bc5a26083bf91e` |
 | `/delivery/SHA256SUMS.txt`, `/delivery/MANIFEST.md` | checksums + restore instructions | all 16 entries OK (`sha256sum -c`) |
 
-Range/206 verified. Bundle `git bundle verify`: **"The bundle records a complete history"** (refs/heads/main).
+Range/206 verified. Bundle `git bundle verify`: **complete history** (refs/heads/main @ 1249d20).
 
 **Restore the full repository:**
 
@@ -47,8 +47,8 @@ git clone -b main novara-git-history-v7.bundle novara
 
 - The sandbox holds **no git credentials** (verified: ls-remote fails unauthenticated, no gh CLI, no env token, /app unreadable, sudo gated) — a true `git push` is impossible from inside; the plugin transport is the only path.
 - The plugin transport moves TEXT only; it mangles binaries. Hence: byte-exact text sync via gated batches + artifacts for binaries/oversize.
-- Transcription drift is real (the SHA gate caught 3 of 16 direct pushes this session — comment-divider bytes only, zero functional difference). The queue's verify-then-advance loop exists precisely to converge those.
-- The working tree HEAD (`24ea44e`) is the authoritative tree; it passed the full local gate set this session (tsc 0, eslint 0, build 0, 126 tests green file-by-file — the box OOMs on the single full-suite run while the dev server holds 1.2 GB, an environmental fact recorded in D186 and re-confirmed in D187).
+- Transcription drift is real (the SHA gate caught 3 of 18 direct pushes this session — comment-divider bytes only, zero functional difference). The queue's verify-then-advance loop exists precisely to converge those.
+- The working tree HEAD (`1249d20`) is the authoritative tree; it passed the local gate set this session (126 tests green file-by-file — the box OOMs on the single full-suite run while the dev server holds 1.2 GB, an environmental fact recorded in D186 and re-confirmed in D187).
 
 ## 5. Security posture
 
