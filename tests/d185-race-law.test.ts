@@ -12,7 +12,7 @@ import { raceForSound } from "../src/lib/playback/race";
 import type { RaceAttempt, RacePolicy, RaceWinner } from "../src/lib/playback/race";
 import type { PlaybackResource } from "../src/lib/sources/types";
 
-// ── fixtures ─────────────────────────────────────────────────────────────
+// ── fixtures ─────────────────────────────────────────────────────────────────
 
 function resource(transport: PlaybackResource["transport"], url = "https://cdn.example/audio.mp3"): PlaybackResource {
   return { url, transport, mimeType: "audio/mp4", expiresAt: null, canRefresh: false, seekable: true };
@@ -64,7 +64,7 @@ function hung(key: string, seenSignals: AbortSignal[]): RaceAttempt {
   };
 }
 
-// ── THE AUDIO-FIRST LAW ──────────────────────────────────────────────────
+// ── THE AUDIO-FIRST LAW ──────────────────────────────────────────────────────
 
 describe("D185 — audio-first: full-length audio always beats embed/preview", () => {
   test("embed answers FIRST, audio lands inside the grace window → AUDIO wins", async () => {
@@ -197,7 +197,7 @@ describe("D185 — post-award abort: losers stop and are never booked", () => {
   });
 });
 
-// ── THE RUN-EMPTY LAW ────────────────────────────────────────────────────
+// ── THE RUN-EMPTY LAW ────────────────────────────────────────────────────────
 
 describe("D185 — a race where everything fails returns null with the last error", () => {
   test("all attempts fail → winner null, lastError carried", async () => {

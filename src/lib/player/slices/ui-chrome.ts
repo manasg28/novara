@@ -29,7 +29,6 @@ export const VIEW_PATH: Record<ViewKey, string> = {
   home: "/",
   search: "/search",
   discover: "/discover",
-  vibe: "/vibe",
   library: "/library",
   uploads: "/uploads",
   stats: "/stats",

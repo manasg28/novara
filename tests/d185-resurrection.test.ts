@@ -32,7 +32,7 @@ function walk(dir: string): string[] {
   return out;
 }
 
-// ── THE REMOVED WORK STAYS REMOVED ──────────────────────────────────────
+// ── THE REMOVED WORK STAYS REMOVED ──────────────────────────────────────────
 
 describe("D185 — removed routes/files may never exist again", () => {
   const removedPaths = [
@@ -96,7 +96,7 @@ describe("D185 — the dead shadcn scaffold stays dead", () => {
   }
 });
 
-// ── THE PLATINUM IDENTITY (red may never return) ────────────────────────
+// ── THE PLATINUM IDENTITY (red may never return) ────────────────────────────
 
 describe("D185 — the platinum identity: retired red brand hex stays retired", () => {
   const RED = /#d8123c|#ff2d55|#ff8a9c/i;
@@ -154,7 +154,7 @@ describe("D185 — the platinum identity: retired red brand hex stays retired", 
   });
 });
 
-// ── THE GUARD'S OWN WIRING ──────────────────────────────────────────────
+// ── THE GUARD'S OWN WIRING ──────────────────────────────────────────────────
 
 describe("D185 — the scheduler cannot resurrect silently", () => {
   test("no-resurrection-guard.sh purges exactly the removed paths", () => {

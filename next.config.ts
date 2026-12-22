@@ -32,13 +32,19 @@ const nextConfig: NextConfig = {
          general eval stays out of production. No other WASM exists.
          https://w.soundcloud.com is the SoundCloud widget engine's api.js
          (soundcloud-widget-engine.ts loads it via a script tag).
-       · frame-src https://w.soundcloud.com — the hidden SoundCloud playback
-         iframe (the app's own cross-origin player host; frame-ancestors
-         'none' still forbids anyone from framing NOVARA itself).
-       · connect-src 'self' https: — the mixroom decks fetch https stream URLs
-         DIRECTLY from the browser (probe/deck/loop/analysis), and the wave
-         socket + every /api call are same-origin ('self').
-       · media-src blob: — decoded loop buffers play from blob: URLs.
+         https://www.youtube.com + https://s.ytimg.com — THE YOUTUBE FIX (the
+         "youtube source is not working at all" report): the CSP used to list
+         only SoundCloud, so the IFrame API script (youtube.com/iframe_api)
+         and the widget bootstrap it injects (s.ytimg.com/www-widgetapi.js)
+         were BOTH silently blocked. The embed engine never stood a chance.
+       · frame-src — the hidden SoundCloud playback iframe AND the hidden
+         YouTube embed (embed-engine.ts mounts host
+         https://www.youtube-nocookie.com; www.youtube.com is kept for the
+         API's fallback host). frame-ancestors 'none' still forbids anyone
+         from framing NOVARA itself.
+       · connect-src 'self' https: — descriptor health probes (oEmbed), the
+         wave socket + every /api call are same-origin ('self').
+       · media-src blob: — decoded audio routes play from blob: URLs.
        · img-src data: — cover placeholders; https: — direct cover art hosts.
      HSTS is served on all responses; the TLS termination layer decides what
      it actually protects (plain-HTTP localhost previews simply ignore it). */
@@ -48,11 +54,11 @@ const nextConfig: NextConfig = {
       "default-src 'self'",
       "img-src 'self' data: https:",
       "media-src 'self' blob: https:",
-      `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""} https://w.soundcloud.com`,
+      `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""} https://w.soundcloud.com https://www.youtube.com https://s.ytimg.com`,
       "style-src 'self' 'unsafe-inline'",
       "font-src 'self' data:",
       "connect-src 'self' https:",
-      "frame-src https://w.soundcloud.com",
+      "frame-src https://w.soundcloud.com https://www.youtube-nocookie.com https://www.youtube.com",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",

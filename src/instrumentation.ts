@@ -22,8 +22,15 @@ export async function register(): Promise<void> {
   // THE FIRST VISITOR'S HOME (2026-12): build the home payload in the
   // background at boot so the very first request serves a warm box instead of
   // paying the multi-search build inline (the "blank room on open" feeling).
-  const { getHome } = await import("./lib/catalog/discover");
-  void getHome().catch(() => undefined);
+  // THE COUNTRY LENS (2026-12, "starting loading takes a lot of times"):
+  // every lens country warms too — a guest choosing India or Brazil on first
+  // open used to pay the full multi-search build inline (measured 4.7s), now
+  // every box is hot before a human can click. Discover warms alongside.
+  const { getHome, getDiscover } = await import("./lib/catalog/discover");
+  for (const country of ["world", "in", "br"] as const) {
+    void getHome(country).catch(() => undefined);
+    void getDiscover(country).catch(() => undefined);
+  }
   // THE SESSION REAPER, ACTUALLY SCHEDULED (T09): cleanupExpiredSessions
   // existed but nothing ever called it — prefetch/hover sessions accumulated
   // as ACTIVE forever. Half-hourly idle sweep (6h idle → EXPIRED); the

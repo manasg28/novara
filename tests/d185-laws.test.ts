@@ -37,7 +37,7 @@ function tv(id: string, sourceId: string, title: string, artistName: string, ext
   return { id, sourceId, externalId: externalId ?? `${sourceId}-${id}`, title, artistName } as TrackView;
 }
 
-// ── THE DEDUP LAW ──────────────────────────────────────────────────────
+// ── THE DEDUP LAW ────────────────────────────────────────────────────────────
 
 describe("D185 — dedup: the source-agnostic identity key", () => {
   test("feedKeyOf is case/whitespace-insensitive (the server's artist|title language)", () => {
@@ -135,7 +135,7 @@ describe("D185 — dedup: the source-agnostic identity key", () => {
   });
 });
 
-// ── THE QUEUE LAW ──────────────────────────────────────────────────────
+// ── THE QUEUE LAW ────────────────────────────────────────────────────────────
 
 describe("D185 — queue: the smart seed law", () => {
   test("SEED_CAP is 25 and QUEUE_CAP is 200 (the documented contract)", () => {
@@ -216,7 +216,7 @@ describe("D185 — queue: the order law", () => {
   });
 });
 
-// ── THE SCOPED-REFRESH LAW ───────────────────────────────────────────────
+// ── THE SCOPED-REFRESH LAW ───────────────────────────────────────────────────
 
 describe("D185 — scoped refresh: builder-direct + no-store, never a reload", () => {
   const homeRoute = readFileSync(join(ROOT, "src/app/api/v1/catalog/home/route.ts"), "utf8");
