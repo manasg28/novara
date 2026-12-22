@@ -137,3 +137,7 @@ rust/novara-audio-intel/target/
 
 # D168 — preservation delivery artifacts (served via /delivery/, never tracked)
 /public/delivery/
+
+# The full-project tar served from /public for the in-chat download button.
+# Regenerated on demand; never committed (it embeds the working tree itself).
+public/novara-full.tar.gz
