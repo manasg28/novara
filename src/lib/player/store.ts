@@ -17,7 +17,7 @@ import { createIdentitySlice } from "./slices/identity";
 import { createUiChromeSlice } from "./slices/ui-chrome";
 import { createTransportSlice, getArmedNextTrackId, prefetchedDescriptors } from "./slices/transport";
 
-export type ViewKey = "home" | "discover" | "search" | "vibe" | "library" | "uploads" | "stats" | "admin" | "settings";
+export type ViewKey = "home" | "discover" | "search" | "library" | "uploads" | "stats" | "admin" | "settings";
 export type DetailKind = "artist" | "album" | "playlist";
 export type AnyView = ViewKey | DetailKind;
 export type RepeatMode = "OFF" | "ALL" | "ONE";
