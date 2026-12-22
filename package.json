@@ -13,6 +13,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
+    "assets:restore": "bun scripts/decode-assets.ts",
+    "postinstall": "bun run assets:restore",
     "db:push": "bash scripts/db-push-safe.sh",
     "db:push:force": "bash scripts/db-push-safe.sh --force",
     "db:generate": "prisma generate",
